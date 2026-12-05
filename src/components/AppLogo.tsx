@@ -35,8 +35,8 @@ export const AppLogo: React.FC<AppLogoProps> = ({ size = 'md' }) => {
 
   return (
     <img
-      src="/icon.svg"
-      alt="Incometax Calculator Emblem"
+      src={`${import.meta.env.BASE_URL}icon.svg`}
+      alt="Tax Calculator by S R Angadi Emblem"
       referrerPolicy="no-referrer"
       onError={() => setImgFailed(true)}
       className={`${SIZE_CLASSES[size]} shrink-0 object-cover border border-white/10`}

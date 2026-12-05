@@ -2,9 +2,12 @@ services:
   - type: web
     name: tax-calculator-by-s-r-angadi
     runtime: static
-    buildCommand: npm install && npm run build
+    buildCommand: npm install --include=dev --legacy-peer-deps && npm run build
     staticPublishPath: ./dist
     pullRequestPreviewsEnabled: false
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
     headers:
       - path: /sw.js
         name: Cache-Control
