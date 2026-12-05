@@ -1,0 +1,6 @@
+{
+  "name": "Tax Calculator by S R Angadi",
+  "description": "Bilingual (Kannada & English) Income Tax Calculator, Dynamic Annual Salary Sheet, Form 16 Generator/Upload, and Bulk Excel Tax Form platform for Karnataka Government Teachers and Employees — By Shri. S. R. Angadi (Belagavi District).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

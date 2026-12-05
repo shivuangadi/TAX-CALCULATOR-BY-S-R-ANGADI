@@ -1,0 +1,722 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // =========================================================================
+    // Global Safety Net (Default Deny)
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Dedicated KGID Employee Login accounts (Username=KGID No, Password=KGID No)
+    // Strictly isolated from admin privileges (never satisfies isVerifiedUser / isAdmin)
+    function isKgidAuthUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email.matches('^kgid_[a-z0-9_\\-]{3,32}@kgid\\.incometax\\.app$');
+    }
+
+    function isAuthorizedEmployee() {
+      return isVerifiedUser() || isKgidAuthUser();
+    }
+
+    function isOwnKgidWorkspaceId(workspaceId) {
+      return isKgidAuthUser()
+        && workspaceId.matches('^' + request.auth.token.email.split('@')[0] + '_[A-Za-z0-9_-]{4,24}$');
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Zero-lookup bootstrapped Super Admin check (strictly requires verified Google email)
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'shivu.angadi@gmail.com';
+    }
+
+    // Full Admin check for single-document get/create/update/delete operations
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints (Strict Keys, Types, Sizes & Patterns)
+    // =========================================================================
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll([
+          'uid',
+          'name',
+          'email',
+          'employeeCategory',
+          'designation',
+          'department',
+          'district',
+          'preferredLanguage',
+          'role',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'name',
+          'email',
+          'mobile',
+          'kgidNo',
+          'employeeCategory',
+          'designation',
+          'department',
+          'district',
+          'taluk',
+          'schoolOrOffice',
+          'preferredLanguage',
+          'role',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidString(data.name, 2, 120)
+        && isValidString(data.email, 5, 160)
+        && (!('mobile' in data) || (data.mobile is string && data.mobile.size() <= 20 && data.mobile.matches('^$|^[0-9+\\-\\s]{10,15}$')))
+        && (!('kgidNo' in data) || (data.kgidNo is string && data.kgidNo.size() <= 32 && data.kgidNo.matches('^$|^[a-zA-Z0-9_\\-]{2,32}$')))
+        && data.employeeCategory in ['govt_teacher', 'govt_employee', 'other_eligible_staff']
+        && isValidString(data.designation, 2, 120)
+        && isValidString(data.department, 2, 120)
+        && isValidString(data.district, 2, 80)
+        && isValidOptionalString(data, 'taluk', 80)
+        && isValidOptionalString(data, 'schoolOrOffice', 160)
+        && data.preferredLanguage in ['kn', 'en']
+        && data.role in ['employee', 'super_admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['uid', 'role', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'role', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.role == 'super_admin'
+        && isValidString(data.grantedBy, 1, 128)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEmployeeProfile(data) {
+      return data.keys().hasAll(['uid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'appointmentDate', 'joiningDate', 'retirementAge', 'pensionScheme', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidOptionalString(data, 'appointmentDate', 32)
+        && isValidOptionalString(data, 'joiningDate', 32)
+        && (!('retirementAge' in data) || (data.retirementAge is number && data.retirementAge >= 50 && data.retirementAge <= 70))
+        && (!('pensionScheme' in data) || data.pensionScheme in ['nps', 'ops', 'other'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSalaryRecord(data) {
+      return data.keys().hasAll(['uid', 'financialYear', 'basicPay', 'grossSalary', 'netSalary', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'financialYear', 'month', 'basicPay', 'daPercentage', 'hraAmount', 'grossSalary', 'netSalary', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.financialYear, 7, 16)
+        && isValidOptionalString(data, 'month', 20)
+        && data.basicPay is number && data.basicPay >= 0
+        && (!('daPercentage' in data) || (data.daPercentage is number && data.daPercentage >= 0 && data.daPercentage <= 500))
+        && (!('hraAmount' in data) || (data.hraAmount is number && data.hraAmount >= 0))
+        && data.grossSalary is number && data.grossSalary >= 0
+        && data.netSalary is number && data.netSalary >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTaxCalculation(data) {
+      return data.keys().hasAll(['uid', 'financialYear', 'regime', 'grossIncome', 'taxableIncome', 'totalTax', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'financialYear', 'regime', 'grossIncome', 'taxableIncome', 'totalTax', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.financialYear, 7, 16)
+        && data.regime in ['old', 'new', 'comparison']
+        && data.grossIncome is number && data.grossIncome >= 0
+        && data.taxableIncome is number && data.taxableIncome >= 0
+        && data.totalTax is number && data.totalTax >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNpsRecord(data) {
+      return data.keys().hasAll(['uid', 'monthlyBasicPay', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'monthlyBasicPay', 'daPercentage', 'existingCorpus', 'expectedReturnPercent', 'yearsRemaining', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.monthlyBasicPay is number && data.monthlyBasicPay >= 0
+        && (!('daPercentage' in data) || (data.daPercentage is number && data.daPercentage >= 0 && data.daPercentage <= 500))
+        && (!('existingCorpus' in data) || (data.existingCorpus is number && data.existingCorpus >= 0))
+        && (!('expectedReturnPercent' in data) || (data.expectedReturnPercent is number && data.expectedReturnPercent >= 0 && data.expectedReturnPercent <= 30))
+        && (!('yearsRemaining' in data) || (data.yearsRemaining is number && data.yearsRemaining >= 0 && data.yearsRemaining <= 50))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaveRecord(data) {
+      return data.keys().hasAll(['uid', 'leaveCategory', 'fromDate', 'toDate', 'days', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'leaveCategory', 'fromDate', 'toDate', 'days', 'remarks', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.leaveCategory in ['EL', 'CL', 'HPL', 'ML', 'OTHER']
+        && isValidString(data.fromDate, 4, 32)
+        && isValidString(data.toDate, 4, 32)
+        && data.days is number && data.days > 0 && data.days <= 366
+        && isValidOptionalString(data, 'remarks', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidServiceHistoryEvent(data) {
+      return data.keys().hasAll(['uid', 'eventType', 'eventDate', 'description', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'eventType', 'eventDate', 'description', 'documentRef', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.eventType in ['appointment', 'promotion', 'increment', 'transfer', 'pay_revision', 'training', 'other']
+        && isValidString(data.eventDate, 4, 32)
+        && isValidString(data.description, 2, 600)
+        && isValidOptionalString(data, 'documentRef', 256)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmployeeDocument(data) {
+      return data.keys().hasAll(['uid', 'documentName', 'storagePath', 'category', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'documentName', 'storagePath', 'category', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.documentName, 2, 180)
+        && isValidString(data.storagePath, 5, 300)
+        && isValidString(data.category, 2, 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGovernmentOrder(data) {
+      return data.keys().hasAll(['title', 'department', 'orderNumber', 'orderDate', 'category', 'verificationStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'department', 'orderNumber', 'orderDate', 'subject', 'category', 'sourceUrl', 'storagePath', 'verificationStatus', 'verifiedAt', 'createdAt', 'updatedAt'])
+        && isValidString(data.title, 3, 240)
+        && isValidString(data.department, 2, 160)
+        && isValidString(data.orderNumber, 2, 100)
+        && isValidString(data.orderDate, 4, 32)
+        && isValidOptionalString(data, 'subject', 600)
+        && isValidString(data.category, 2, 80)
+        && isValidOptionalString(data, 'sourceUrl', 500)
+        && isValidOptionalString(data, 'storagePath', 300)
+        && data.verificationStatus in ['verified', 'draft', 'archived']
+        && (!('verifiedAt' in data) || data.verifiedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTaxRule(data) {
+      return data.keys().hasAll(['financialYear', 'regime', 'verificationStatus', 'isPublished', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['financialYear', 'regime', 'sourceReference', 'sourceUrl', 'verificationStatus', 'isPublished', 'createdAt', 'updatedAt'])
+        && isValidString(data.financialYear, 7, 16)
+        && data.regime in ['old', 'new']
+        && isValidOptionalString(data, 'sourceReference', 240)
+        && isValidOptionalString(data, 'sourceUrl', 500)
+        && data.verificationStatus in ['verified', 'unverified']
+        && data.isPublished is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['titleKn', 'titleEn', 'messageKn', 'messageEn', 'targetAudience', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['titleKn', 'titleEn', 'messageKn', 'messageEn', 'targetAudience', 'isActive', 'createdAt', 'updatedAt'])
+        && isValidString(data.titleKn, 2, 200)
+        && isValidString(data.titleEn, 2, 200)
+        && isValidString(data.messageKn, 2, 1000)
+        && isValidString(data.messageEn, 2, 1000)
+        && data.targetAudience in ['all', 'govt_teacher', 'govt_employee', 'belagavi']
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDaMonth(m) {
+      return m in ['none', 'JanPrev', 'FebPrev', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb'];
+    }
+
+    function isValidDaSchedule(data) {
+      return data.keys().hasAll([
+          'financialYear',
+          'previousDaPercent',
+          'da1AnnouncementMonth',
+          'da1HikePercent',
+          'da1TotalPercent',
+          'da2AnnouncementMonth',
+          'da2HikePercent',
+          'da2TotalPercent',
+          'isPublished',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'financialYear',
+          'previousDaPercent',
+          'da1AnnouncementMonth',
+          'da1HikePercent',
+          'da1TotalPercent',
+          'da2AnnouncementMonth',
+          'da2HikePercent',
+          'da2TotalPercent',
+          'isPublished',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidString(data.financialYear, 7, 16)
+        && data.previousDaPercent is number && data.previousDaPercent >= 0 && data.previousDaPercent <= 300
+        && isValidDaMonth(data.da1AnnouncementMonth)
+        && data.da1HikePercent is number && data.da1HikePercent >= 0 && data.da1HikePercent <= 100
+        && data.da1TotalPercent is number && data.da1TotalPercent >= 0 && data.da1TotalPercent <= 400
+        && isValidDaMonth(data.da2AnnouncementMonth)
+        && data.da2HikePercent is number && data.da2HikePercent >= 0 && data.da2HikePercent <= 100
+        && data.da2TotalPercent is number && data.da2TotalPercent >= 0 && data.da2TotalPercent <= 500
+        && data.isPublished is bool
+        && isValidString(data.updatedBy, 1, 160)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmployeeWorkspace(data) {
+      return data.keys().hasAll([
+          'uid',
+          'financialYear',
+          'selectedRegime',
+          'hideZeroColumns',
+          'autoRecalcFromBasic',
+          'statementHeader',
+          'generatorConfig',
+          'additionalInputs',
+          'form16Details',
+          'rows',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'kgidNo',
+          'financialYear',
+          'selectedRegime',
+          'hideZeroColumns',
+          'autoRecalcFromBasic',
+          'statementHeader',
+          'generatorConfig',
+          'additionalInputs',
+          'form16Details',
+          'rows',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidOptionalString(data, 'kgidNo', 32)
+        && isValidString(data.financialYear, 7, 16)
+        && data.selectedRegime in ['old', 'new']
+        && data.hideZeroColumns is bool
+        && data.autoRecalcFromBasic is bool
+        && data.statementHeader is map && data.statementHeader.keys().size() <= 20
+        && data.generatorConfig is map && data.generatorConfig.keys().size() <= 40
+        && data.additionalInputs is map && data.additionalInputs.keys().size() <= 30
+        && data.form16Details is map && data.form16Details.keys().size() <= 50
+        && data.rows is list && data.rows.size() == 16 && data.rows[0] is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Match Rules (All 14 Collections Exhaustively Covered)
+    // =========================================================================
+
+    // 1. Registered Users (Strict PII Isolation & Anti-Escalation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAuthorizedEmployee()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && isOwner(userId)
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && (incoming().role == 'employee' || (isBootstrappedAdmin() && incoming().role == 'super_admin'))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAuthorizedEmployee()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && incoming().uid == existing().uid
+            && incoming().email == existing().email
+            && incoming().role == existing().role
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name',
+              'mobile',
+              'kgidNo',
+              'employeeCategory',
+              'designation',
+              'department',
+              'district',
+              'taluk',
+              'schoolOrOffice',
+              'preferredLanguage',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 2. Trusted Super Admin Role Registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(userId) && isValidAdminRole(incoming()) && isAdmin() && incoming().uid == userId && incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isValidAdminRole(incoming()) && isAdmin() && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 3. Extended Private Employee Profiles
+    match /employeeProfiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAuthorizedEmployee()
+        && isValidId(userId)
+        && isValidEmployeeProfile(incoming())
+        && isOwner(userId)
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAuthorizedEmployee()
+        && isValidId(userId)
+        && isValidEmployeeProfile(incoming())
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && incoming().uid == existing().uid
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'appointmentDate',
+              'joiningDate',
+              'retirementAge',
+              'pensionScheme',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // 4. Private Salary Records (UID-Scoped)
+    match /salaryRecords/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isAuthorizedEmployee()
+        && isValidId(recordId)
+        && isValidSalaryRecord(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAuthorizedEmployee()
+        && isValidId(recordId)
+        && isValidSalaryRecord(incoming())
+        && (
+          isAdmin() || (
+            existing().uid == request.auth.uid
+            && incoming().uid == existing().uid
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'financialYear',
+              'month',
+              'basicPay',
+              'daPercentage',
+              'hraAmount',
+              'grossSalary',
+              'netSalary',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAuthorizedEmployee() && isValidId(recordId) && (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    // 5. Private Income Tax Calculations (UID-Scoped)
+    match /taxCalculations/{calcId} {
+      allow get: if isSignedIn() && isValidId(calcId) && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isAuthorizedEmployee()
+        && isValidId(calcId)
+        && isValidTaxCalculation(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAuthorizedEmployee()
+        && isValidId(calcId)
+        && isValidTaxCalculation(incoming())
+        && (
+          isAdmin() || (
+            existing().uid == request.auth.uid
+            && incoming().uid == existing().uid
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'financialYear',
+              'regime',
+              'grossIncome',
+              'taxableIncome',
+              'totalTax',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAuthorizedEmployee() && isValidId(calcId) && (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    // 6. Private NPS Records (UID-Scoped)
+    match /npsRecords/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isAuthorizedEmployee()
+        && isValidId(recordId)
+        && isValidNpsRecord(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAuthorizedEmployee()
+        && isValidId(recordId)
+        && isValidNpsRecord(incoming())
+        && (
+          isAdmin() || (
+            existing().uid == request.auth.uid
+            && incoming().uid == existing().uid
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'monthlyBasicPay',
+              'daPercentage',
+              'existingCorpus',
+              'expectedReturnPercent',
+              'yearsRemaining',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAuthorizedEmployee() && isValidId(recordId) && (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    // 7. Private Leave Records (UID-Scoped)
+    match /leaveRecords/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isAuthorizedEmployee()
+        && isValidId(recordId)
+        && isValidLeaveRecord(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAuthorizedEmployee()
+        && isValidId(recordId)
+        && isValidLeaveRecord(incoming())
+        && (
+          isAdmin() || (
+            existing().uid == request.auth.uid
+            && incoming().uid == existing().uid
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'leaveCategory',
+              'fromDate',
+              'toDate',
+              'days',
+              'remarks',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAuthorizedEmployee() && isValidId(recordId) && (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    // 8. Private Service History Timeline (UID-Scoped)
+    match /serviceHistory/{eventId} {
+      allow get: if isSignedIn() && isValidId(eventId) && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isAuthorizedEmployee()
+        && isValidId(eventId)
+        && isValidServiceHistoryEvent(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAuthorizedEmployee()
+        && isValidId(eventId)
+        && isValidServiceHistoryEvent(incoming())
+        && (
+          isAdmin() || (
+            existing().uid == request.auth.uid
+            && incoming().uid == existing().uid
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'eventType',
+              'eventDate',
+              'description',
+              'documentRef',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAuthorizedEmployee() && isValidId(eventId) && (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    // 9. Private Employee Documents Metadata (UID-Scoped)
+    match /documents/{docId} {
+      allow get: if isSignedIn() && isValidId(docId) && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isAuthorizedEmployee()
+        && isValidId(docId)
+        && isValidEmployeeDocument(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAuthorizedEmployee()
+        && isValidId(docId)
+        && isValidEmployeeDocument(incoming())
+        && (
+          isAdmin() || (
+            existing().uid == request.auth.uid
+            && incoming().uid == existing().uid
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'documentName',
+              'storagePath',
+              'category',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAuthorizedEmployee() && isValidId(docId) && (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    // 10. Official Government Orders (Verified-Only Read, Admin-Only Write)
+    match /governmentOrders/{orderId} {
+      allow get: if isValidId(orderId) && (existing().verificationStatus == 'verified' || isAdmin());
+      allow list: if existing().verificationStatus == 'verified' || isBootstrappedAdmin();
+      allow create: if isValidId(orderId) && isValidGovernmentOrder(incoming()) && isAdmin() && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) && isValidGovernmentOrder(incoming()) && isAdmin() && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // 11. Configurable Income Tax Rules (Published-Only Read, Admin-Only Write)
+    match /taxRules/{ruleId} {
+      allow get: if isValidId(ruleId) && (existing().isPublished == true || isAdmin());
+      allow list: if existing().isPublished == true || isBootstrappedAdmin();
+      allow create: if isValidId(ruleId) && isValidTaxRule(incoming()) && isAdmin() && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(ruleId) && isValidTaxRule(incoming()) && isAdmin() && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(ruleId) && isAdmin();
+    }
+
+    // 12. Official Notifications (Active-Only Read, Admin-Only Write)
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isBootstrappedAdmin();
+      allow create: if isValidId(notificationId) && isValidNotification(incoming()) && isAdmin() && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(notificationId) && isValidNotification(incoming()) && isAdmin() && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    // 13. Permanent Global DA Announcement Schedules (Published-Only Read, Admin-Only Write)
+    match /daSchedules/{scheduleId} {
+      allow get: if isValidId(scheduleId) && (resource == null || isAdmin() || existing().isPublished == true);
+      allow list: if existing().isPublished == true || isBootstrappedAdmin();
+      allow create: if isValidId(scheduleId) && isValidDaSchedule(incoming()) && isAdmin() && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(scheduleId) && isValidDaSchedule(incoming()) && isAdmin() && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(scheduleId) && isAdmin();
+    }
+
+    // 14. Complete Private Employee Workspaces (KGID-Keyed or UID-Scoped, Strict Schema & PII Isolation)
+    match /employeeWorkspaces/{workspaceId} {
+      allow get: if isSignedIn() && isValidId(workspaceId) && (
+        isAdmin()
+        || (resource == null && (
+          workspaceId.matches('^' + request.auth.uid + '_[A-Za-z0-9_-]{4,24}$')
+          || isOwnKgidWorkspaceId(workspaceId)
+        ))
+        || (resource != null && existing().uid == request.auth.uid)
+      );
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isAuthorizedEmployee()
+        && isValidId(workspaceId)
+        && isValidEmployeeWorkspace(incoming())
+        && incoming().uid == request.auth.uid
+        && (
+          workspaceId.matches('^' + request.auth.uid + '_[A-Za-z0-9_-]{4,24}$')
+          || isOwnKgidWorkspaceId(workspaceId)
+        )
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAuthorizedEmployee()
+        && isValidId(workspaceId)
+        && isValidEmployeeWorkspace(incoming())
+        && (
+          isAdmin() || (
+            existing().uid == request.auth.uid
+            && incoming().uid == existing().uid
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'kgidNo',
+              'financialYear',
+              'selectedRegime',
+              'hideZeroColumns',
+              'autoRecalcFromBasic',
+              'statementHeader',
+              'generatorConfig',
+              'additionalInputs',
+              'form16Details',
+              'rows',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAuthorizedEmployee() && isValidId(workspaceId) && (existing().uid == request.auth.uid || isAdmin());
+    }
+  }
+}

@@ -1,0 +1,447 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Registered Karnataka Government Teacher or Employee profile scoped to Firebase Auth UID (Google or KGID Employee Login).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Full name of the employee."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Verified email address from Firebase Auth."
+        },
+        "mobile": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^$|^[0-9+\\-\\s]{10,15}$",
+          "description": "Optional mobile number."
+        },
+        "kgidNo": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]{2,32}$",
+          "description": "Optional Karnataka Government Insurance Department (KGID) employee number."
+        },
+        "employeeCategory": {
+          "type": "string",
+          "enum": ["govt_teacher", "govt_employee", "other_eligible_staff"],
+          "description": "Category of government service."
+        },
+        "designation": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Official job title / designation."
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Government department name."
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Karnataka district (defaults to Belagavi)."
+        },
+        "taluk": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional taluk name."
+        },
+        "schoolOrOffice": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional school or office name."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["kn", "en"],
+          "description": "Preferred UI language (Kannada default or English)."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["employee", "super_admin"],
+          "description": "Immutable role assigned server-side or via admin registry."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "email",
+        "employeeCategory",
+        "designation",
+        "department",
+        "district",
+        "preferredLanguage",
+        "role",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Trusted role registry identifying authorized Super Admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin"]
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "grantedBy", "createdAt"]
+    },
+    "EmployeeProfile": {
+      "title": "EmployeeProfile",
+      "description": "Extended private employee service and retirement metadata (Phase 4).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "appointmentDate": { "type": "string", "maxLength": 32 },
+        "joiningDate": { "type": "string", "maxLength": 32 },
+        "retirementAge": { "type": "number" },
+        "pensionScheme": { "type": "string", "enum": ["nps", "ops", "other"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "createdAt", "updatedAt"]
+    },
+    "SalaryRecord": {
+      "title": "SalaryRecord",
+      "description": "Private employee salary calculation record scoped to UID (Phase 3).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "financialYear": { "type": "string", "minLength": 7, "maxLength": 16 },
+        "month": { "type": "string", "maxLength": 20 },
+        "basicPay": { "type": "number" },
+        "daPercentage": { "type": "number" },
+        "hraAmount": { "type": "number" },
+        "grossSalary": { "type": "number" },
+        "netSalary": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "financialYear", "basicPay", "grossSalary", "netSalary", "createdAt", "updatedAt"]
+    },
+    "TaxCalculation": {
+      "title": "TaxCalculation",
+      "description": "Private deterministic income tax calculation saved by an employee (Phase 2).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "financialYear": { "type": "string", "minLength": 7, "maxLength": 16 },
+        "regime": { "type": "string", "enum": ["old", "new", "comparison"] },
+        "grossIncome": { "type": "number" },
+        "taxableIncome": { "type": "number" },
+        "totalTax": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "financialYear", "regime", "grossIncome", "taxableIncome", "totalTax", "createdAt", "updatedAt"]
+    },
+    "NpsRecord": {
+      "title": "NpsRecord",
+      "description": "Private NPS contribution and projection assumptions record (Phase 3).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "monthlyBasicPay": { "type": "number" },
+        "daPercentage": { "type": "number" },
+        "existingCorpus": { "type": "number" },
+        "expectedReturnPercent": { "type": "number" },
+        "yearsRemaining": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "monthlyBasicPay", "createdAt", "updatedAt"]
+    },
+    "LeaveRecord": {
+      "title": "LeaveRecord",
+      "description": "Private employee EL/CL leave tracking record (Phase 4).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "leaveCategory": { "type": "string", "enum": ["EL", "CL", "HPL", "ML", "OTHER"] },
+        "fromDate": { "type": "string", "maxLength": 32 },
+        "toDate": { "type": "string", "maxLength": 32 },
+        "days": { "type": "number" },
+        "remarks": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "leaveCategory", "fromDate", "toDate", "days", "createdAt", "updatedAt"]
+    },
+    "ServiceHistoryEvent": {
+      "title": "ServiceHistoryEvent",
+      "description": "User-maintained service history timeline entry (Phase 4).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventType": { "type": "string", "enum": ["appointment", "promotion", "increment", "transfer", "pay_revision", "training", "other"] },
+        "eventDate": { "type": "string", "maxLength": 32 },
+        "description": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "documentRef": { "type": "string", "maxLength": 256 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "eventType", "eventDate", "description", "createdAt", "updatedAt"]
+    },
+    "EmployeeDocument": {
+      "title": "EmployeeDocument",
+      "description": "Private metadata record for an employee's uploaded personal document (Phase 4).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documentName": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "storagePath": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "category": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "documentName", "storagePath", "category", "createdAt", "updatedAt"]
+    },
+    "GovernmentOrder": {
+      "title": "GovernmentOrder",
+      "description": "Verified official Karnataka Government Order or Circular published by Super Admin.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "orderNumber": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "orderDate": { "type": "string", "maxLength": 32 },
+        "subject": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "maxLength": 80 },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "storagePath": { "type": "string", "maxLength": 300 },
+        "verificationStatus": { "type": "string", "enum": ["verified", "draft", "archived"] },
+        "verifiedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "department", "orderNumber", "orderDate", "category", "verificationStatus", "createdAt", "updatedAt"]
+    },
+    "TaxRule": {
+      "title": "TaxRule",
+      "description": "Admin-managed official Income Tax rule configuration per Financial Year and Regime.",
+      "type": "object",
+      "properties": {
+        "financialYear": { "type": "string", "minLength": 7, "maxLength": 16 },
+        "regime": { "type": "string", "enum": ["old", "new"] },
+        "sourceReference": { "type": "string", "maxLength": 240 },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "verificationStatus": { "type": "string", "enum": ["verified", "unverified"] },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["financialYear", "regime", "verificationStatus", "isPublished", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Official announcement published by Super Admin for government employees.",
+      "type": "object",
+      "properties": {
+        "titleKn": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "titleEn": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "messageKn": { "type": "string", "minLength": 2, "maxLength": 1000 },
+        "messageEn": { "type": "string", "minLength": 2, "maxLength": 1000 },
+        "targetAudience": { "type": "string", "enum": ["all", "govt_teacher", "govt_employee", "belagavi"] },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleKn", "titleEn", "messageKn", "messageEn", "targetAudience", "isActive", "createdAt", "updatedAt"]
+    },
+    "GlobalDaSchedule": {
+      "title": "GlobalDaSchedule",
+      "description": "Permanent Karnataka Government bi-annual DA announcement schedule (DA1 & DA2 months and rates) shared globally across all employees per Financial Year.",
+      "type": "object",
+      "properties": {
+        "financialYear": { "type": "string", "minLength": 7, "maxLength": 16 },
+        "previousDaPercent": { "type": "number" },
+        "da1AnnouncementMonth": {
+          "type": "string",
+          "enum": ["none", "JanPrev", "FebPrev", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb"]
+        },
+        "da1HikePercent": { "type": "number" },
+        "da1TotalPercent": { "type": "number" },
+        "da2AnnouncementMonth": {
+          "type": "string",
+          "enum": ["none", "JanPrev", "FebPrev", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb"]
+        },
+        "da2HikePercent": { "type": "number" },
+        "da2TotalPercent": { "type": "number" },
+        "isPublished": { "type": "boolean" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "financialYear",
+        "previousDaPercent",
+        "da1AnnouncementMonth",
+        "da1HikePercent",
+        "da1TotalPercent",
+        "da2AnnouncementMonth",
+        "da2HikePercent",
+        "da2TotalPercent",
+        "isPublished",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmployeeWorkspace": {
+      "title": "EmployeeWorkspace",
+      "description": "Complete saved private employee particulars, salary particulars sheet, tax inputs, and Form 16 details per Financial Year keyed by KGID No (kgid_<kgid>_<fy>) or owner UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kgidNo": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "financialYear": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 16
+        },
+        "selectedRegime": {
+          "type": "string",
+          "enum": ["old", "new"]
+        },
+        "hideZeroColumns": { "type": "boolean" },
+        "autoRecalcFromBasic": { "type": "boolean" },
+        "statementHeader": { "type": "object" },
+        "generatorConfig": { "type": "object" },
+        "additionalInputs": { "type": "object" },
+        "form16Details": { "type": "object" },
+        "rows": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "financialYear",
+        "selectedRegime",
+        "hideZeroColumns",
+        "autoRecalcFromBasic",
+        "statementHeader",
+        "generatorConfig",
+        "additionalInputs",
+        "form16Details",
+        "rows",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private employee profile records keyed by Firebase Auth UID."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Super Admin role registry controlled exclusively by existing Super Admins."
+    },
+    "/employeeProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/EmployeeProfile" },
+      "description": "Private extended service metadata keyed by Firebase Auth UID."
+    },
+    "/salaryRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/SalaryRecord" },
+      "description": "Private employee salary records scoped to owner UID."
+    },
+    "/taxCalculations/{calcId}": {
+      "schema": { "$ref": "#/entities/TaxCalculation" },
+      "description": "Private saved income tax calculations scoped to owner UID."
+    },
+    "/npsRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/NpsRecord" },
+      "description": "Private NPS contribution and assumption records scoped to owner UID."
+    },
+    "/leaveRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/LeaveRecord" },
+      "description": "Private employee leave entries scoped to owner UID."
+    },
+    "/serviceHistory/{eventId}": {
+      "schema": { "$ref": "#/entities/ServiceHistoryEvent" },
+      "description": "Private employee service timeline entries scoped to owner UID."
+    },
+    "/documents/{docId}": {
+      "schema": { "$ref": "#/entities/EmployeeDocument" },
+      "description": "Private personal document references scoped to owner UID."
+    },
+    "/governmentOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/GovernmentOrder" },
+      "description": "Official Karnataka Government Orders and Circulars managed by Super Admins."
+    },
+    "/taxRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/TaxRule" },
+      "description": "Financial year tax rule configurations managed by Super Admins."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Official announcements managed by Super Admins."
+    },
+    "/daSchedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/GlobalDaSchedule" },
+      "description": "Permanent Karnataka Government bi-annual DA announcement schedule per Financial Year, readable by all employees and managed by Super Admins."
+    },
+    "/employeeWorkspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/EmployeeWorkspace" },
+      "description": "Complete private saved employee particulars, salary sheet, tax deductions, and Form 16 workspace scoped to owner UID."
+    }
+  }
+}
