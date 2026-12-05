@@ -21,6 +21,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTaxWorkspace } from '../context/TaxWorkspaceContext';
 import type { AppNotification, ModuleId } from '../types';
+import { AppLogo } from '../components/AppLogo';
 import { ModuleIcon } from '../components/ModuleIcon';
 import { PrintableSalarySheet } from '../components/PrintableSalarySheet';
 import { PrintableForm16 } from '../components/PrintableForm16';
@@ -174,67 +175,70 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
       )}
 
-      {/* Hero Welcome Banner */}
-      <section className="bg-[#0F2942] text-white rounded-2xl p-6 sm:p-7 border border-slate-800/40">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-          <div className="space-y-2 max-w-2xl">
-            <p className="text-xs font-medium text-amber-300">
-              {t.app.region} · {t.app.attribution}
-            </p>
-            {authMode === 'authenticated' && profile ? (
-              <>
-                <h2 className="text-xl sm:text-2xl font-bold text-white leading-snug">
-                  {t.dashboard.greetingRegistered} {profile.name}
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  {[
-                    profile.designation,
-                    profile.department,
-                    profile.schoolOrOffice,
-                    profile.taluk ? `${profile.taluk}, ${profile.district}` : profile.district,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-                {categoryLabel && (
-                  <p className="text-xs text-slate-400">
-                    {categoryLabel} ·{' '}
-                    {profile.role === 'super_admin'
-                      ? t.nav.roleSuperAdmin
-                      : t.nav.roleEmployee}
+      {/* App Header Welcome Banner with Emblem & Direct Navigation Buttons */}
+      <section className="bg-gradient-to-br from-[#0F2942] via-[#123354] to-[#0B1E33] text-white rounded-2xl p-5 sm:p-7 border border-slate-800/40 shadow-sm space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="flex items-start sm:items-center gap-4 max-w-2xl">
+            <AppLogo size="xl" />
+            <div className="space-y-1.5 min-w-0">
+              <p className="text-xs font-semibold text-amber-300 tracking-wide">
+                Tax Calculator by S R Angadi · {t.app.region}
+              </p>
+              {authMode === 'authenticated' && profile ? (
+                <>
+                  <h2 className="text-xl sm:text-2xl font-bold text-white leading-snug">
+                    {t.dashboard.greetingRegistered} {profile.name}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    {[
+                      profile.designation,
+                      profile.department,
+                      profile.schoolOrOffice,
+                      profile.taluk ? `${profile.taluk}, ${profile.district}` : profile.district,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </p>
-                )}
-              </>
-            ) : authMode === 'kgid' && activeKgid ? (
-              <>
-                <h2 className="text-xl sm:text-2xl font-bold text-white leading-snug">
-                  {t.dashboard.greetingRegistered}{' '}
-                  {statementHeader.name || `KGID ${activeKgid}`}
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  {[
-                    `KGID: ${activeKgid}`,
-                    statementHeader.designation,
-                    statementHeader.workPlace,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-              </>
-            ) : (
-              <>
-                <h2 className="text-xl sm:text-2xl font-bold text-white leading-snug">
-                  {t.dashboard.greetingGuest}
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  {t.app.audience}
-                </p>
-              </>
-            )}
+                  {categoryLabel && (
+                    <p className="text-xs text-slate-400">
+                      {categoryLabel} ·{' '}
+                      {profile.role === 'super_admin'
+                        ? t.nav.roleSuperAdmin
+                        : t.nav.roleEmployee}
+                    </p>
+                  )}
+                </>
+              ) : authMode === 'kgid' && activeKgid ? (
+                <>
+                  <h2 className="text-xl sm:text-2xl font-bold text-white leading-snug">
+                    {t.dashboard.greetingRegistered}{' '}
+                    {statementHeader.name || `KGID ${activeKgid}`}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    {[
+                      `KGID: ${activeKgid}`,
+                      statementHeader.designation,
+                      statementHeader.workPlace,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2 className="text-xl sm:text-2xl font-bold text-white leading-snug">
+                    {t.dashboard.greetingGuest}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    {t.app.audience}
+                  </p>
+                </>
+              )}
+            </div>
           </div>
 
           {/* Financial Year Context Box */}
-          <div className="bg-white/10 border border-white/15 rounded-xl px-4 py-3 flex items-center justify-between sm:justify-start gap-4 shrink-0">
+          <div className="bg-white/10 border border-white/15 rounded-xl px-4 py-3 flex items-center justify-between sm:justify-start gap-4 shrink-0 self-start lg:self-center">
             <div className="flex items-center gap-2.5">
               <Calendar className="w-4 h-4 text-amber-300 shrink-0" />
               <div>
@@ -263,6 +267,57 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               </select>
             </div>
           </div>
+        </div>
+
+        {/* Direct Dashboard Navigation Buttons Inside Banner */}
+        <div className="pt-4 border-t border-white/15 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <button
+            type="button"
+            onClick={() => onSelectModule('annual_salary')}
+            className="min-h-[46px] px-3.5 py-2.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition-colors text-left"
+          >
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <FileSpreadsheet className="w-4 h-4 text-amber-300 shrink-0" />
+              <span className="truncate">{isKn ? 'ವಾರ್ಷಿಕ ವೇತನ ಪಟ್ಟಿ' : 'Annual Salary Sheet'}</span>
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectModule('income_tax')}
+            className="min-h-[46px] px-3.5 py-2.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition-colors text-left"
+          >
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <Calculator className="w-4 h-4 text-amber-300 shrink-0" />
+              <span className="truncate">{isKn ? 'ಆದಾಯ ತೆರಿಗೆ' : 'Income Tax Sheet'}</span>
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectModule('form_16')}
+            className="min-h-[46px] px-3.5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0F2942] text-xs sm:text-sm font-bold flex items-center justify-between gap-2 transition-colors text-left shadow-xs"
+          >
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <FileText className="w-4 h-4 shrink-0" />
+              <span className="truncate">{isKn ? 'ಫಾರಂ ನಂ. 16' : 'Form No. 16'}</span>
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectModule('bulk_tax')}
+            className="min-h-[46px] px-3.5 py-2.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition-colors text-left"
+          >
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <FileUp className="w-4 h-4 text-amber-300 shrink-0" />
+              <span className="truncate">{isKn ? 'ಬಲ್ಕ್ Excel ಫಾರಂ' : 'Bulk Excel Forms'}</span>
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+          </button>
         </div>
       </section>
 

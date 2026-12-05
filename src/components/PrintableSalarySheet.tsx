@@ -71,7 +71,7 @@ export const PrintableSalarySheet: React.FC<PrintableSalarySheetProps> = ({
 
   return (
     <article
-      className="bg-white text-black px-2 py-1.5 text-[12px] leading-[1.15]"
+      className="bg-white text-black px-2 pt-1.5 pb-3 text-[12px] leading-[1.15]"
       style={{ width: `${sheetWidthPx}px` }}
     >
       {/* Header */}
@@ -318,15 +318,15 @@ export const PrintableSalarySheet: React.FC<PrintableSalarySheetProps> = ({
       )}
 
       {/* Summary & Signature Footer */}
-      <div className="mt-2 flex items-end justify-between text-[12px] border-t border-slate-300 pt-1.5">
-        <div className="space-y-0.5">
+      <div className="mt-2 flex items-end justify-between gap-6 text-[12px] border-t border-slate-300 pt-1.5 pb-1">
+        <div className="space-y-0.5 min-w-0">
           <p>
             <span className="font-semibold text-[12px]">Place :</span>{' '}
-            <span className="text-[14px] font-semibold">{header.place || '____________'}</span>
+            <span className="text-[14px] font-bold">{header.place || '____________'}</span>
           </p>
           <p>
             <span className="font-semibold text-[12px]">Date :</span>{' '}
-            <span className="font-mono-tabular text-[14px] font-semibold">
+            <span className="font-mono-tabular text-[14px] font-bold">
               {formatDateDisplay(header.declarationDate) || '____________'}
             </span>
           </p>
@@ -334,9 +334,9 @@ export const PrintableSalarySheet: React.FC<PrintableSalarySheetProps> = ({
             Tax Calculator by S R Angadi · FY {financialYear}
           </p>
         </div>
-        <div className="text-right">
-          <p className="font-semibold text-[12px]">Signature of Employee</p>
-          <p className="mt-2.5 font-bold uppercase text-[14px]">
+        <div className="text-right shrink-0 pl-6">
+          <p className="font-semibold text-[12px] whitespace-nowrap">Signature of Employee</p>
+          <p className="mt-3 font-bold uppercase text-[13px] leading-tight whitespace-nowrap">
             ({header.name || 'Employee Name'})
           </p>
         </div>

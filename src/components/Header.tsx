@@ -72,7 +72,7 @@ export const Header: React.FC<HeaderProps> = ({
           <Menu className="w-5 h-5" />
         </button>
 
-        <div className="lg:hidden shrink-0">
+        <div className="shrink-0">
           <AppLogo size="sm" />
         </div>
 

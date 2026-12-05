@@ -149,13 +149,13 @@ export const PrintableForm16: React.FC<PrintableForm16Props> = ({
           <tr>
             <td colSpan={2} className="border border-slate-800 px-2 py-[2px] font-semibold text-[12px]">
               Certificate No. :{' '}
-              <span className="font-mono-tabular font-semibold text-[14px]">
+              <span className="font-mono-tabular font-bold text-black text-[14px]">
                 {form16.certificateNo || '—'}
               </span>
             </td>
             <td colSpan={2} className="border border-slate-800 px-2 py-[2px] font-semibold text-[12px]">
               Last updated on :{' '}
-              <span className="font-mono-tabular font-semibold text-[14px]">
+              <span className="font-mono-tabular font-bold text-black text-[14px]">
                 {fmtDate(form16.lastUpdatedOn) || '—'}
               </span>
             </td>
@@ -175,12 +175,13 @@ export const PrintableForm16: React.FC<PrintableForm16Props> = ({
             </td>
           </tr>
           <tr className="bg-amber-50/70 uppercase">
-            <td colSpan={2} className="border border-slate-800 px-2 py-[2.5px] text-[14px] font-semibold">
+            <td colSpan={2} className="border border-slate-800 px-2 py-[2.5px] text-[14px] font-bold text-black">
               {form16.employerName || '—'}
             </td>
-            <td colSpan={2} className="border border-slate-800 px-2 py-[2.5px] text-[14px] font-bold">
-              {header.name || '—'}
-              {header.workPlace ? ` (${header.workPlace})` : ''}
+            <td colSpan={2} className="border border-slate-800 px-2 py-[2.5px] text-[14px] font-bold text-black">
+              <strong>{header.name || '—'}</strong>
+              {header.designation ? <strong>{`, ${header.designation}`}</strong> : ''}
+              {header.workPlace ? <strong>{` (${header.workPlace})`}</strong> : ''}
             </td>
           </tr>
           <tr className="bg-slate-50 font-semibold text-[12px]">
@@ -196,37 +197,39 @@ export const PrintableForm16: React.FC<PrintableForm16Props> = ({
             </td>
           </tr>
           <tr className="bg-amber-50/60 font-mono-tabular">
-            <td className="border border-slate-800 px-2 py-[2px] text-[14px] font-semibold">
-              {form16.deductorPan || '—'}
+            <td className="border border-slate-800 px-2 py-[2px] text-[14px] font-bold text-black">
+              <strong>{form16.deductorPan || '—'}</strong>
             </td>
-            <td className="border border-slate-800 px-2 py-[2px] text-[14px] font-semibold">
-              {form16.deductorTan || '—'}
+            <td className="border border-slate-800 px-2 py-[2px] text-[14px] font-bold text-black">
+              <strong>{form16.deductorTan || '—'}</strong>
             </td>
-            <td className="border border-slate-800 px-2 py-[2px] text-[14px] font-bold">
-              {header.panCard ? header.panCard.toUpperCase() : '—'}
+            <td className="border border-slate-800 px-2 py-[2px] text-[14px] font-bold text-black">
+              <strong>{header.panCard ? header.panCard.toUpperCase() : '—'}</strong>
             </td>
-            <td className="border border-slate-800 px-2 py-[2px] text-[14px] font-bold">
-              {header.kgidNo || '—'}
+            <td className="border border-slate-800 px-2 py-[2px] text-[14px] font-bold text-black">
+              <strong>{header.kgidNo || '—'}</strong>
             </td>
           </tr>
           <tr>
             <td rowSpan={2} className="border border-slate-800 px-2 py-[2px] align-top">
               <p className="font-semibold text-[12px]">Address</p>
-              <p className="mt-0.5 text-[14px] font-medium leading-[1.15]">
+              <p className="mt-0.5 text-[14px] font-bold text-black leading-[1.15]">
                 {form16.employerAddress || '—'}
               </p>
               {form16.employerPincode && (
                 <p className="mt-0.5 text-[12px] font-semibold">
-                  Pincode : <span className="font-mono-tabular text-[14px] font-semibold">{form16.employerPincode}</span>
+                  Pincode : <strong className="font-mono-tabular text-[14px] font-bold text-black">{form16.employerPincode}</strong>
                 </p>
               )}
             </td>
             <td rowSpan={2} className="border border-slate-800 px-2 py-[2px] align-top">
               <p className="font-semibold text-[12px]">Assessment Year</p>
-              <p className="font-mono-tabular font-bold text-[14px] mt-0.5">
-                {rule.assessmentYear}
+              <p className="font-mono-tabular font-bold text-black text-[14px] mt-0.5">
+                <strong>{rule.assessmentYear}</strong>
               </p>
-              <p className="text-[12px] text-slate-700 mt-0.5">FY : {rule.financialYear}</p>
+              <p className="text-[12px] text-slate-700 mt-0.5">
+                FY : <strong className="font-mono-tabular font-bold text-black">{rule.financialYear}</strong>
+              </p>
             </td>
             <td
               colSpan={2}
@@ -238,11 +241,11 @@ export const PrintableForm16: React.FC<PrintableForm16Props> = ({
           <tr>
             <td className="border border-slate-800 px-2 py-[2px] bg-amber-50/50">
               <span className="font-semibold block text-[12px] text-slate-600">From</span>
-              <span className="font-mono-tabular font-bold text-[14px]">{form16.periodFrom}</span>
+              <strong className="font-mono-tabular font-bold text-black text-[14px]">{form16.periodFrom}</strong>
             </td>
             <td className="border border-slate-800 px-2 py-[2px] bg-amber-50/50">
               <span className="font-semibold block text-[12px] text-slate-600">To</span>
-              <span className="font-mono-tabular font-bold text-[14px]">{form16.periodTo}</span>
+              <strong className="font-mono-tabular font-bold text-black text-[14px]">{form16.periodTo}</strong>
             </td>
           </tr>
         </tbody>
