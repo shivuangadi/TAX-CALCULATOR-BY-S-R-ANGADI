@@ -4,17 +4,19 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { DEFAULT_FINANCIAL_YEAR_ID } from './config/constants';
+import { DEFAULT_FINANCIAL_YEAR_ID, FINANCIAL_YEARS } from './config/constants';
 import { VALID_MODULE_IDS } from './config/modules';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { TaxWorkspaceProvider } from './context/TaxWorkspaceContext';
+import { AiAssistantHelp } from './components/AiAssistantHelp';
 import { AppLogo } from './components/AppLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
 import { NotificationsDrawer } from './components/NotificationsDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { Sidebar } from './components/Sidebar';
+import type { TutorialVideoId } from './data/tutorialVideos';
 import { AnnualSalarySheetPage } from './pages/AnnualSalarySheetPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { Form16Page } from './pages/Form16Page';
@@ -54,9 +56,24 @@ const AppShell: React.FC = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [aiHelpOpen, setAiHelpOpen] = useState(false);
+  const [aiHelpTab, setAiHelpTab] = useState<'chat' | 'videos'>('chat');
+  const [aiHelpVideoId, setAiHelpVideoId] = useState<TutorialVideoId>('salary_guide');
   const [recentModules, setRecentModules] = useState<ModuleId[]>(loadRecentModules);
 
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+
+  const selectedFy =
+    FINANCIAL_YEARS.find((fy) => fy.id === selectedFyId) ?? FINANCIAL_YEARS[0];
+
+  const handleOpenAiHelp = useCallback(
+    (tab: 'chat' | 'videos' = 'chat', videoId: TutorialVideoId = 'salary_guide') => {
+      setAiHelpTab(tab);
+      setAiHelpVideoId(videoId);
+      setAiHelpOpen(true);
+    },
+    [],
+  );
 
   // Subscribe to active official notifications only when inside workspace
   useEffect(() => {
@@ -120,6 +137,7 @@ const AppShell: React.FC = () => {
             notifications={notifications}
             onSelectModule={handleSelectModule}
             onOpenNotifications={() => setNotificationsOpen(true)}
+            onOpenAiHelp={handleOpenAiHelp}
           />
         );
       case 'annual_salary':
@@ -202,6 +220,17 @@ const AppShell: React.FC = () => {
           open={notificationsOpen}
           onClose={() => setNotificationsOpen(false)}
           notifications={notifications}
+        />
+
+        <AiAssistantHelp
+          open={aiHelpOpen}
+          initialTab={aiHelpTab}
+          initialVideoId={aiHelpVideoId}
+          activeModule={activeModule}
+          financialYear={selectedFy.financialYear}
+          onOpen={handleOpenAiHelp}
+          onClose={() => setAiHelpOpen(false)}
+          onNavigateModule={handleSelectModule}
         />
       </div>
     </TaxWorkspaceProvider>

@@ -12,7 +12,9 @@ import {
   FileText,
   FileUp,
   Layers,
+  PlayCircle,
   Save,
+  Sparkles,
   Wallet,
 } from 'lucide-react';
 import { EMPLOYEE_CATEGORIES, FINANCIAL_YEARS } from '../config/constants';
@@ -20,8 +22,10 @@ import { getModuleById, MODULES } from '../config/modules';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTaxWorkspace } from '../context/TaxWorkspaceContext';
+import type { TutorialVideoId } from '../data/tutorialVideos';
 import type { AppNotification, ModuleId } from '../types';
 import { AppLogo } from '../components/AppLogo';
+import { DashboardCharts } from '../components/DashboardCharts';
 import { ModuleIcon } from '../components/ModuleIcon';
 import { PrintableSalarySheet } from '../components/PrintableSalarySheet';
 import { PrintableForm16 } from '../components/PrintableForm16';
@@ -34,6 +38,7 @@ interface DashboardPageProps {
   notifications: AppNotification[];
   onSelectModule: (id: ModuleId) => void;
   onOpenNotifications: () => void;
+  onOpenAiHelp?: (tab?: 'chat' | 'videos', videoId?: TutorialVideoId) => void;
 }
 
 function formatInr(val: number): string {
@@ -47,10 +52,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   notifications,
   onSelectModule,
   onOpenNotifications,
+  onOpenAiHelp,
 }) => {
   const { language, t } = useLanguage();
   const isKn = language === 'kn';
-  const { authMode, profile, activeKgid, exitGuestMode } = useAuth();
+  const { authMode, profile, activeKgid, isSuperAdmin, exitGuestMode } = useAuth();
   const {
     statementHeader,
     generatorConfig,
@@ -307,17 +313,31 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <ArrowRight className="w-3.5 h-3.5 shrink-0" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => onSelectModule('bulk_tax')}
-            className="min-h-[46px] px-3.5 py-2.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition-colors text-left"
-          >
-            <span className="inline-flex items-center gap-2 min-w-0">
-              <FileUp className="w-4 h-4 text-amber-300 shrink-0" />
-              <span className="truncate">{isKn ? 'ಬಲ್ಕ್ Excel ಫಾರಂ' : 'Bulk Excel Forms'}</span>
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-          </button>
+          {isSuperAdmin ? (
+            <button
+              type="button"
+              onClick={() => onSelectModule('bulk_tax')}
+              className="min-h-[46px] px-3.5 py-2.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition-colors text-left"
+            >
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <FileUp className="w-4 h-4 text-amber-300 shrink-0" />
+                <span className="truncate">{isKn ? 'ಬಲ್ಕ್ Excel ಫಾರಂ' : 'Bulk Excel Forms'}</span>
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onOpenAiHelp?.('videos', 'salary_guide')}
+              className="min-h-[46px] px-3.5 py-2.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition-colors text-left"
+            >
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <PlayCircle className="w-4 h-4 text-amber-300 shrink-0" />
+                <span className="truncate">{isKn ? 'ವಿಡಿಯೋ & AI ಸಹಾಯ' : 'Video & AI Help'}</span>
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            </button>
+          )}
         </div>
       </section>
 
@@ -467,8 +487,113 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         )}
       </section>
 
-      {/* Core 4-Step Tax Workspace Grid */}
-      <section aria-labelledby="quick-access-heading">
+      {/* Bar Graphs: 1) Annual/Monthly Salary Details, 2) Tax Details & Old vs New Slab Comparison */}
+      <DashboardCharts
+        isKn={isKn}
+        financialYear={selectedFy.financialYear}
+        assessmentYear={selectedFy.assessmentYear}
+        rows={rows}
+        salaryTotals={salaryTotals}
+        taxComparison={taxComparison}
+        selectedRegime={selectedRegime}
+        onSelectModule={onSelectModule}
+      />
+
+      {/* Voice-Guided Animated Video Tutorials & AI Help Launch Strip */}
+      {onOpenAiHelp && (
+        <section className="bg-gradient-to-r from-slate-900 via-[#0F2942] to-[#163656] text-white rounded-2xl p-4 sm:p-5 border border-slate-800/40 shadow-xs">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300 uppercase tracking-wide">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>
+                  {isKn
+                    ? 'ಕನ್ನಡ & English ಧ್ವನಿ ಸಹಿತ ಅನಿಮೇಟೆಡ್ ಮಾರ್ಗದರ್ಶಿ'
+                    : 'Kannada & English Voice-Guided Animated Tutorials'}
+                </span>
+              </div>
+              <h3 className="text-sm sm:text-base font-bold text-white">
+                {isKn
+                  ? 'ಆ್ಯಪ್ ಬಳಸುವ ವಿಧಾನ — ಹಂತ-ಹಂತದ ವಿಡಿಯೋಗಳು & AI ಸಹಾಯಕ'
+                  : 'How to Use This App — Step-by-Step Animated Videos & AI Assistant'}
+              </h3>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => onOpenAiHelp('videos', 'salary_guide')}
+                className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-white text-xs font-semibold transition-colors"
+              >
+                <PlayCircle className="w-4 h-4 text-amber-300 shrink-0" />
+                <span>
+                  {isKn ? 'ವಿಡಿಯೋ 1: ವೇತನ ಪಟ್ಟಿ ತುಂಬುವುದು' : 'Video 1: Salary Sheet Guide'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onOpenAiHelp('videos', 'form16_guide')}
+                className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-white text-xs font-semibold transition-colors"
+              >
+                <PlayCircle className="w-4 h-4 text-emerald-300 shrink-0" />
+                <span>
+                  {isKn ? 'ವಿಡಿಯೋ 2: ಫಾರಂ 16 + ಏಕ PDF' : 'Video 2: Form 16 + Single PDF'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onOpenAiHelp('chat')}
+                className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0F2942] text-xs font-bold transition-colors"
+              >
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>{isKn ? 'AI ಸಹಾಯ ಕೇಳಿ' : 'Ask AI Help'}</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Active Notifications for Non-Admin Users (Shown ONLY when official circulars/notifications exist) */}
+      {!isSuperAdmin && notifications.length > 0 && (
+        <section className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col">
+          <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <Bell className="w-4 h-4 text-[#0F2942]" />
+              <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                {t.dashboard.notificationsTitle}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenNotifications}
+              className="text-xs font-medium text-[#0F2942] hover:underline whitespace-nowrap"
+            >
+              {t.dashboard.viewAll}
+            </button>
+          </div>
+
+          <ul className="pt-4 divide-y divide-slate-100">
+            {notifications.slice(0, 3).map((item) => (
+              <li key={item.id} className="py-3 first:pt-0 last:pb-0">
+                <p className="text-sm font-semibold text-slate-900">
+                  {isKn ? item.titleKn : item.titleEn}
+                </p>
+                <p className="text-xs text-slate-600 mt-1 line-clamp-2 leading-relaxed">
+                  {isKn ? item.messageKn : item.messageEn}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Admin-Only Sections: Core Workspace Overview, Recent Tools, Circulars Status, Scope Cards, Build Roadmap */}
+      {isSuperAdmin && (
+        <>
+          {/* Core 4-Step Tax Workspace Grid */}
+          <section aria-labelledby="quick-access-heading">
         <div className="flex items-end justify-between gap-4 mb-3.5">
           <div>
             <h3 id="quick-access-heading" className="text-base sm:text-lg font-bold text-slate-900">
@@ -707,6 +832,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           ))}
         </div>
       </section>
+        </>
+      )}
 
       {/* Off-screen Fixed-Width A4 Capture Bundle for One-Click 3-Page Combined PDF (Salary Sheet + Form 16) */}
       <div

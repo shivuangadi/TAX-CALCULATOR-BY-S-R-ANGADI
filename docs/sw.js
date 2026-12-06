@@ -90,7 +90,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "08e7ce920a5d0fa9bc3b5bcdee59f8ae"
   }, {
     "url": "index.html",
-    "revision": "116f2de5de9f116f4a28d8677057009d"
+    "revision": "5837a41464c89e951057863644e0ef85"
   }, {
     "url": "icon.svg",
     "revision": "d77bd39d37b59217f368e4cfe9863070"
@@ -104,16 +104,16 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/purify.es-BQJV6A36.js",
     "revision": null
   }, {
-    "url": "assets/index.es-2cwdXAqV.js",
+    "url": "assets/index.es-CEF2VJHE.js",
     "revision": null
   }, {
-    "url": "assets/index-ud7Gzhgo.css",
+    "url": "assets/index-MONhIO-b.css",
     "revision": null
   }, {
-    "url": "assets/index-Bs7-eZv-.js",
+    "url": "assets/index-C2lh9sao.js",
     "revision": null
   }, {
-    "url": "assets/html2canvas-CcZfmau6.js",
+    "url": "assets/html2canvas-DfCYOmlz.js",
     "revision": null
   }, {
     "url": "app-logo.png",
