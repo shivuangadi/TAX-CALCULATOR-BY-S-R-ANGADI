@@ -613,13 +613,6 @@ export const AnimatedTutorialPlayer: React.FC<AnimatedTutorialPlayerProps> = ({
     const paceCfg = PACE_CONFIG[pace];
     setSlideProgress(0);
 
-    // Pre-fetch next slide's Gemini TTS audio silently in background for seamless transitions
-    const nextSlide = slides[slideIdx + 1];
-    if (nextSlide && !isMuted) {
-      const nextText = voiceLang === 'kn' ? nextSlide.narrationKn : nextSlide.narrationEn;
-      void fetchSlideTtsAudioUrl(nextText, voiceLang, `${currentVideo.id}:${nextSlide.id}`);
-    }
-
     // Muted visual-only slideshow mode: timed gently to natural reading pace (~8s)
     if (isMuted) {
       const durationMs = 8000;

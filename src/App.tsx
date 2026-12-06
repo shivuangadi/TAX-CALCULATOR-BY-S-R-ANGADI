@@ -10,6 +10,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { TaxWorkspaceProvider } from './context/TaxWorkspaceContext';
 import { AiAssistantHelp } from './components/AiAssistantHelp';
+import { AppLaunchSplash } from './components/AppLaunchSplash';
 import { AppLogo } from './components/AppLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
@@ -238,9 +239,12 @@ const AppShell: React.FC = () => {
 };
 
 export default function App() {
+  const [splashDone, setSplashDone] = useState(false);
+
   return (
     <ErrorBoundary>
       <LanguageProvider>
+        {!splashDone && <AppLaunchSplash onDone={() => setSplashDone(true)} />}
         <AuthProvider>
           <AppShell />
           <OfflineIndicator />

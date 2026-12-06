@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express, { type Request, type Response } from 'express';
 import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
@@ -32,9 +33,70 @@ const ttsAi = new GoogleGenAI({
   },
 });
 
-// In-memory cache for generated TTS clips (keeps tutorial slide replay instant)
+// In-memory + disk cache for generated TTS clips (keeps tutorial slide replay instant & preserves daily TTS quota)
 const ttsAudioCache = new Map<string, string>();
 const MAX_TTS_CACHE_ITEMS = 60;
+const TTS_CACHE_DIR = path.resolve(__dirname, '.tts-cache');
+
+// Per-model 429 quota cooldown map so we never spam exhausted Gemini TTS models
+const ttsModelCooldownUntil = new Map<string, number>();
+const TTS_MODEL_PRIORITY = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'] as const;
+
+function sanitizeCacheFilename(key: string): string {
+  return key.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) + '.b64';
+}
+
+function readCachedTtsAudio(cacheKey: string): string | null {
+  const memHit = ttsAudioCache.get(cacheKey);
+  if (memHit) return memHit;
+
+  try {
+    const filePath = path.join(TTS_CACHE_DIR, sanitizeCacheFilename(cacheKey));
+    if (fs.existsSync(filePath)) {
+      const content = fs.readFileSync(filePath, 'utf8').trim();
+      if (content) {
+        ttsAudioCache.set(cacheKey, content);
+        return content;
+      }
+    }
+  } catch {
+    // Ignore disk cache read issues in read-only environments
+  }
+  return null;
+}
+
+function writeCachedTtsAudio(cacheKey: string, base64Audio: string): void {
+  if (ttsAudioCache.size >= MAX_TTS_CACHE_ITEMS) {
+    const oldestKey = ttsAudioCache.keys().next().value;
+    if (oldestKey) ttsAudioCache.delete(oldestKey);
+  }
+  ttsAudioCache.set(cacheKey, base64Audio);
+
+  try {
+    if (!fs.existsSync(TTS_CACHE_DIR)) {
+      fs.mkdirSync(TTS_CACHE_DIR, { recursive: true });
+    }
+    const filePath = path.join(TTS_CACHE_DIR, sanitizeCacheFilename(cacheKey));
+    fs.writeFileSync(filePath, base64Audio, 'utf8');
+  } catch {
+    // Ignore disk cache write issues in read-only environments
+  }
+}
+
+function isQuotaError(err: unknown): { isQuota: boolean; retryMs: number } {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  const isQuota =
+    msg.includes('429') ||
+    msg.includes('RESOURCE_EXHAUSTED') ||
+    msg.toLowerCase().includes('quota');
+  if (!isQuota) return { isQuota: false, retryMs: 0 };
+
+  // Parse retryDelay like "84685s" if present, capped cleanly to 6 hours
+  const match = msg.match(/"retryDelay"\s*:\s*"(\d+)s"/);
+  const parsedSec = match ? Number(match[1]) : 1800;
+  const clampedSec = Math.max(300, Math.min(parsedSec || 1800, 6 * 3600));
+  return { isQuota: true, retryMs: clampedSec * 1000 };
+}
 
 const APP_KNOWLEDGE_PROMPT = `You are the official bilingual AI Help Assistant inside "Tax Calculator by S R Angadi" — a Karnataka Government Teachers & Employees Salary, Income Tax, and Form No. 16 web application (Belagavi District, Karnataka).
 
@@ -188,8 +250,10 @@ function createExpressApp() {
   app.post('/api/assistant/tts', async (req: Request, res: Response) => {
     try {
       if (!process.env.GEMINI_API_KEY) {
-        res.status(503).json({
-          error: 'Gemini API key is not configured on the server.',
+        res.json({
+          audioBase64: null,
+          fallbackToBrowserSpeech: true,
+          reason: 'no_api_key',
         });
         return;
       }
@@ -211,9 +275,9 @@ function createExpressApp() {
       }
 
       const lang = body.language === 'en' ? 'en' : 'kn';
-      const cacheKey = body.cacheKey ? `${lang}:${body.cacheKey}` : `${lang}:${text}`;
+      const cacheKey = body.cacheKey ? `${lang}:${body.cacheKey}` : `${lang}:${text.slice(0, 80)}`;
 
-      const cached = ttsAudioCache.get(cacheKey);
+      const cached = readCachedTtsAudio(cacheKey);
       if (cached) {
         res.json({ audioBase64: cached, mimeType: 'audio/wav', cached: true });
         return;
@@ -224,50 +288,78 @@ function createExpressApp() {
           ? 'Clear, warm, natural Indian Kannada instructor speaking at a calm, steady, easy-to-understand normal Indian conversational pace with clear pronunciation.'
           : 'Clear, warm, natural Indian English instructor speaking at a calm, steady, easy-to-understand normal Indian conversational pace with clear pronunciation.';
 
-      const response = await ttsAi.models.generateContent({
-        model: 'gemini-3.8-flash-lite-tts',
-        contents: [
-          {
-            role: 'user',
-            parts: [
+      const now = Date.now();
+      let generatedAudio: string | undefined;
+      let lastNonQuotaError: string | null = null;
+
+      for (const modelName of TTS_MODEL_PRIORITY) {
+        const cooldownUntil = ttsModelCooldownUntil.get(modelName) ?? 0;
+        if (now < cooldownUntil) {
+          continue;
+        }
+
+        try {
+          const response = await ttsAi.models.generateContent({
+            model: modelName,
+            contents: [
               {
-                text,
-                speechMetadata: {
-                  style: styleInstruction,
-                },
+                role: 'user',
+                parts: [
+                  {
+                    text,
+                    speechMetadata: {
+                      style: styleInstruction,
+                    },
+                  },
+                ],
               },
             ],
-          },
-        ],
-        config: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: {
-                voiceName: 'Kore',
+            config: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: {
+                    voiceName: 'Kore',
+                  },
+                },
               },
             },
-          },
-        },
-      });
+          });
 
-      const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-      if (!base64Audio) {
-        res.status(502).json({ error: 'Could not generate speech audio.' });
+          const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+          if (base64Audio) {
+            generatedAudio = base64Audio;
+            break;
+          }
+        } catch (modelErr: unknown) {
+          const quotaInfo = isQuotaError(modelErr);
+          if (quotaInfo.isQuota) {
+            ttsModelCooldownUntil.set(modelName, Date.now() + quotaInfo.retryMs);
+            continue;
+          }
+          lastNonQuotaError = modelErr instanceof Error ? modelErr.message : 'TTS generation failed';
+        }
+      }
+
+      if (generatedAudio) {
+        writeCachedTtsAudio(cacheKey, generatedAudio);
+        res.json({ audioBase64: generatedAudio, mimeType: 'audio/wav', cached: false });
         return;
       }
 
-      if (ttsAudioCache.size >= MAX_TTS_CACHE_ITEMS) {
-        const oldestKey = ttsAudioCache.keys().next().value;
-        if (oldestKey) ttsAudioCache.delete(oldestKey);
-      }
-      ttsAudioCache.set(cacheKey, base64Audio);
-
-      res.json({ audioBase64: base64Audio, mimeType: 'audio/wav', cached: false });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to generate TTS audio';
-      console.error('[API /api/assistant/tts error]:', msg);
-      res.status(500).json({ error: msg });
+      // Gracefully hand off to the browser's built-in Indian voice (kn-IN / en-IN)
+      // without triggering HTTP 500 or repeated quota error logs.
+      res.json({
+        audioBase64: null,
+        fallbackToBrowserSpeech: true,
+        reason: lastNonQuotaError ? 'tts_unavailable' : 'quota_cooldown',
+      });
+    } catch {
+      res.json({
+        audioBase64: null,
+        fallbackToBrowserSpeech: true,
+        reason: 'tts_fallback',
+      });
     }
   });
 
@@ -276,11 +368,65 @@ function createExpressApp() {
 
 async function startServer() {
   const app = createExpressApp();
+  const httpServer = http.createServer(app);
 
   if (!IS_PROD) {
+    if (process.env.DISABLE_HMR === 'true') {
+      app.get('/@vite/client', (_req: Request, res: Response) => {
+        res.type('application/javascript').send(`
+const sheetsMap = new Map();
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    style.textContent = content;
+    document.head.appendChild(style);
+    sheetsMap.set(id, style);
+  } else {
+    style.textContent = content;
+  }
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    document.head.removeChild(style);
+    sheetsMap.delete(id);
+  }
+}
+export function injectQuery(url, queryToInject) {
+  if (!url.startsWith('.') && !url.startsWith('/')) return url;
+  const pathname = url.replace(/[?#].*$/s, '');
+  const { search, hash } = new URL(url, 'http://vite.dev');
+  return pathname + '?' + queryToInject + (search ? '&' + search.slice(1) : '') + hash;
+}
+export class ErrorOverlay extends HTMLElement {}
+export function createHotContext() {
+  const data = {};
+  return {
+    data,
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    decline() {},
+    invalidate() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+`);
+      });
+    }
+
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -297,7 +443,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Tax Calculator by S R Angadi server listening on http://0.0.0.0:${PORT}`);
   });
 }

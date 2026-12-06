@@ -28,6 +28,7 @@ export interface AssistantChatResponse {
 }
 
 const clientAudioCache = new Map<string, string>();
+let ttsServerCooldownUntil = 0;
 
 /**
  * Queries the server-side Gemini AI Assistant (/api/assistant/chat).
@@ -95,8 +96,9 @@ export async function askAppAssistant(
 }
 
 /**
- * Fetches high-clarity studio WAV audio from server-side Gemini 3.8 Flash Lite TTS (/api/assistant/tts).
- * Returns null if running on static GitHub Pages without /api backend (caller then uses Indian Web Speech voice).
+ * Fetches high-clarity studio WAV audio from server-side Gemini TTS (/api/assistant/tts).
+ * Returns null if running on static GitHub Pages or when server TTS quota is cooling down
+ * (caller then seamlessly uses Indian Web Speech voice kn-IN / en-IN).
  */
 export async function fetchSlideTtsAudioUrl(
   text: string,
@@ -107,6 +109,10 @@ export async function fetchSlideTtsAudioUrl(
   const cached = clientAudioCache.get(key);
   if (cached) return cached;
 
+  if (Date.now() < ttsServerCooldownUntil) {
+    return null;
+  }
+
   try {
     const res = await fetch('/api/assistant/tts', {
       method: 'POST',
@@ -116,11 +122,22 @@ export async function fetchSlideTtsAudioUrl(
 
     const contentType = res.headers.get('content-type') || '';
     if (!res.ok || !contentType.includes('application/json')) {
+      if (res.status === 429 || res.status === 503 || res.status === 404) {
+        ttsServerCooldownUntil = Date.now() + 10 * 60 * 1000;
+      }
       return null;
     }
 
-    const data = (await res.json()) as { audioBase64?: string; mimeType?: string };
-    if (!data.audioBase64) return null;
+    const data = (await res.json()) as {
+      audioBase64?: string | null;
+      mimeType?: string;
+      fallbackToBrowserSpeech?: boolean;
+    };
+
+    if (data.fallbackToBrowserSpeech || !data.audioBase64) {
+      ttsServerCooldownUntil = Date.now() + 10 * 60 * 1000;
+      return null;
+    }
 
     const binary = atob(data.audioBase64);
     const bytes = new Uint8Array(binary.length);
@@ -132,6 +149,7 @@ export async function fetchSlideTtsAudioUrl(
     clientAudioCache.set(key, url);
     return url;
   } catch {
+    ttsServerCooldownUntil = Date.now() + 5 * 60 * 1000;
     return null;
   }
 }
